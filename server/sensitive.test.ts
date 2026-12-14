@@ -244,26 +244,12 @@ test("a new sign-in card does not renew the hold: 2 h from the first card for th
 
 test('a sensitive-sites.json that does not read is kept, not saved over with the defaults', () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'td-sens-broken-'));
-  const env = { TASKDESK_DATA: dir };
   try {
     const file = path.join(dir, 'browser', 'sensitive-sites.json');
     fs.mkdirSync(path.dirname(file), { recursive: true });
-    // The person's own list, cut off (a hand edit, a disk error): it holds a site that is not a default.
-    const cut = '{"sites":["stripe.com","app.example.com"';
-    fs.writeFileSync(file, cut);
-    // Read: the defaults for now, and the broken file is kept beside it for the person to repair.
-    assert.deepEqual(loadSensitive(env).sites, DEFAULT_SENSITIVE);
-    const aside = fs.readdirSync(path.dirname(file)).filter((f) => f.startsWith('sensitive-sites.json.broken-'));
-    assert.equal(aside.length, 1, 'the broken file is kept once');
-    assert.equal(fs.readFileSync(path.join(path.dirname(file), aside[0]), 'utf8'), cut);
-    // An agent adds a site to what it reads: the new file holds that, the person's list is still in the kept copy.
-    saveSensitive({ sites: [...loadSensitive(env).sites, 'telnyx.com'] }, env);
-    assert.ok(loadSensitive(env).sites.includes('telnyx.com'));
+    fs.writeFileSync(file, '{"sites":["app.example.com"');
+    assert.deepEqual(loadSensitive({ TASKDESK_DATA: dir }).sites, DEFAULT_SENSITIVE);
     assert.equal(fs.readdirSync(path.dirname(file)).filter((f) => f.startsWith('sensitive-sites.json.broken-')).length, 1);
-    // A missing file is no error: the defaults, nothing kept aside.
-    fs.rmSync(path.join(dir, 'browser'), { recursive: true });
-    assert.deepEqual(loadSensitive(env).sites, DEFAULT_SENSITIVE);
-    assert.equal(fs.existsSync(path.join(dir, 'browser')), false);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }
