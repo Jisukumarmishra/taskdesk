@@ -4,6 +4,7 @@ paths:
   - "server/invites.ts"
   - "server/routes/peopleadmin.ts"
   - "server/addperson.test.ts"
+  - "server/invites.test.ts"
   - "scripts/server/people-request.sh"
   - "scripts/add-person.sh"
   - "scripts/install-claude.sh"
@@ -28,7 +29,7 @@ The screen (web, iPhone `PeopleView.swift`, Android `PeoplePage`/`PersonRow` in 
 
 Server side:
 
-- The service runs unprivileged. `server/addperson.ts` checks the input (`checkNewPerson`) and writes `<data>/people/request.json`; `deploy/taskdesk-people.path` starts `deploy/taskdesk-people.service` (root, oneshot), which runs `scripts/server/people-request.sh`. The route notes the person in `server/invites.ts` (`<data>/people/invited.json`, 0600: name, admin, rid, later code and expiry), so `GET` lists them at once with `setup`.
+- The service runs unprivileged. `server/addperson.ts` checks the input (`checkNewPerson`) and writes `<data>/people/request.json`; `deploy/taskdesk-people.path` starts `deploy/taskdesk-people.service` (root, oneshot), which runs `scripts/server/people-request.sh`. The route notes the person in `server/invites.ts` (`<data>/people/invited.json`, 0600: name, admin, rid, later code and expiry), so `GET` lists them at once with `setup`. An `invited.json` that does not read is kept as `invited.json.broken-<time>` (`setAside`), never saved over by the next invite (`server/invites.test.ts`).
 - The root script treats the request as untrusted: reads it with `dd iflag=nofollow,nonblock`, deletes it at once, checks every field again, then: step `account` runs `add-person.sh <id> … --no-gateway`; step `gateway` runs `person-gateway.sh td-<id>` (a failure there is only logged: the person can sign in, connectors start at their next login); on a Taskdesk network step `invite` runs `mesh.sh --join <id> --raw` for the one-time code (30 min). It never runs `install-server.sh` and never restarts the service. The step is in `status.json` (`step`, only while `running`).
 - `add-person.sh` gives the service access live (`grant_service_access`, step "2. Service access"): an ACL `u:taskdesk:rwX` plus the same default ACL on the new home, set before `~/tmp`, `Source` and `.local/bin` are made so they inherit it (each file's group bits cap it: 0600 secrets stay private to the person); the person's home into the service's sandbox now with `systemctl bind taskdesk.service <home> <home>` (systemd ≥ 243; `try-restart` only as the fallback) and for the next start in a drop-in `taskdesk.service.d/person-td-<id>.conf` (`ReadWritePaths=-/home/td-<id>`; `TASKDESK_DROPIN_DIR` for tests). The `taskdesk` group is still set, for files that come in without the ACL (it counts from the next restart). Other homes stay unwritable to the service (server-security.md).
 - No engine install per person: Claude Code is installed once per server by `scripts/install-claude.sh` (run by `install-server.sh`; the lockfile-pinned `@anthropic-ai/claude-agent-sdk-linux-<arch>` binary, root-owned in `/usr/local/lib/taskdesk-claude/<hash>/claude`, `/usr/local/bin/claude` a link to it). `deploy/taskdesk-as` uses a person's own `~/.local/bin/claude` first, else the shared one (checked: root-owned, not writable by others, under that folder; `DISABLE_AUTOUPDATER=1`). The providers catalog (`server/providers.ts`) shows kind claude as installed per person once the shared binary is there.

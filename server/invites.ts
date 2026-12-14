@@ -11,6 +11,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { PEOPLE_DIR, PEOPLE_STATUS, addStatus, type AddStatus } from './addperson.ts';
 import { getPerson, reloadPeopleLive } from './people.ts';
+import { setAside } from './setaside.ts';
 
 export type Invited = {
   name: string;
@@ -44,7 +45,10 @@ function read(): Record<string, Invited> {
         };
       }
     }
-  } catch {
+  } catch (e) {
+    // Only a missing file is an empty list; one that does not read is kept aside (setaside.ts), so the next invite
+    // does not save over the other people still invited.
+    if ((e as NodeJS.ErrnoException).code !== 'ENOENT') setAside(FILE(), e);
     out = {};
   }
   cache = out;
