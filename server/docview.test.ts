@@ -111,6 +111,18 @@ test('number formats: dates, times, decimals, thousands, percent, currency', () 
   assert.doesNotThrow(() => formatNumber(1.5, `0.${'0'.repeat(120)}`));
 });
 
+test('Excel preview shows AM and PM for 12-hour clocks', () => {
+  assert.equal(formatNumber(0, 'h:mm AM/PM'), '12:00 AM');
+  assert.equal(formatNumber(0.25, 'h:mm AM/PM'), '6:00 AM');
+  assert.equal(formatNumber(0.5, 'h:mm AM/PM'), '12:00 PM');
+  assert.equal(formatNumber(0.75, 'h:mm AM/PM'), '6:00 PM');
+  assert.equal(formatNumber((18 * 3600 + 5 * 60 + 9) / 86400, 'h:mm:ss AM/PM'), '6:05:09 PM');
+  assert.equal(formatNumber(46023.75, 'yyyy-mm-dd hh:mm AM/PM'), '2026-01-01 06:00 PM');
+  assert.equal(formatNumber(0.75, 'h AM/PM'), '6 PM');
+  assert.equal(formatNumber(0.75, 'h:mm "AM/PM"'), '18:00');
+  assert.equal(formatNumber(0.75, 'h:mm'), '18:00');
+});
+
 test('columns, CSV and links', () => {
   assert.equal(colName(0), 'A');
   assert.equal(colName(27), 'AB');
