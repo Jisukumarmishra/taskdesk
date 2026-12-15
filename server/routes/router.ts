@@ -92,17 +92,27 @@ export function json(res: http.ServerResponse, status: number, body: unknown): t
 
 const gzip = promisify(zlib.gzip);
 
+/** The JSON routes opt in to compression when gzip is named with a positive weight (default 1). */
+function acceptsGzip(req: http.IncomingMessage): boolean {
+  const header = req.headers['accept-encoding'] ?? '';
+  return header.split(',').some((entry) => {
+    const match = /^(?:x-)?gzip(?:\s*;\s*q\s*=\s*(0(?:\.\d{0,3})?|1(?:\.0{0,3})?))?$/i.exec(entry.trim());
+    return match !== null && Number(match[1] ?? 1) > 0;
+  });
+}
+
 /** Like `json`, but gzips a large body when the client accepts it. A long chat is several MB of JSON; over Tailscale
  *  from a server that is the wait before a task opens (about 10x smaller with gzip). */
 export async function jsonGz(req: http.IncomingMessage, res: http.ServerResponse, status: number, body: unknown): Promise<true> {
   const text = toWire(body);
-  if (text.length < 16 * 1024 || !/\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''))) {
-    res.writeHead(status, { 'content-type': 'application/json' });
+  const head = { 'content-type': 'application/json', vary: 'accept-encoding' };
+  if (text.length < 16 * 1024 || !acceptsGzip(req)) {
+    res.writeHead(status, head);
     res.end(text);
     return true;
   }
   const out = await gzip(text, { level: 6 });
-  res.writeHead(status, { 'content-type': 'application/json', 'content-encoding': 'gzip', vary: 'accept-encoding' });
+  res.writeHead(status, { ...head, 'content-encoding': 'gzip' });
   res.end(out);
   return true;
 }
@@ -145,7 +155,7 @@ async function sendCached(req: http.IncomingMessage, res: http.ServerResponse, b
   }
   if (make) body.text = make();
   const { text } = body;
-  if (text.length < 1024 || !/\bgzip\b/.test(String(req.headers['accept-encoding'] ?? ''))) {
+  if (text.length < 1024 || !acceptsGzip(req)) {
     res.writeHead(200, head);
     res.end(text);
     return true;

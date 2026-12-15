@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import http from 'node:http';
 import zlib from 'node:zlib';
 import { ARCHIVED_TEXT, archivePage, matches, parseCursor, slimTask } from './tasklist.ts';
-import { CACHED_BODY_MS, jsonCached, jsonCachedBy } from './routes/router.ts';
+import { CACHED_BODY_MS, jsonCached, jsonCachedBy, jsonGz } from './routes/router.ts';
 
 const task = (id: string, extra: Record<string, unknown> = {}) => ({ id, title: `Task ${id}`, prompt: 'p', cwd: '/w', status: 'input' as const, updatedAt: 1, createdAt: 1, ...extra });
 
@@ -89,6 +89,32 @@ test('jsonCached: gzip when accepted, an ETag, and 304 for an unchanged body', a
     assert.equal(JSON.parse(plain.body.toString()).length, 200);
   } finally {
     srv.close();
+  }
+});
+
+test('large JSON responses honor the gzip weight in Accept-Encoding', async (t) => {
+  const body = { text: 'x'.repeat(20 * 1024) };
+  const srv = http.createServer((req, res) => {
+    if (req.url === '/cached') void jsonCached(req, res, body);
+    else void jsonGz(req, res, 200, body);
+  });
+  await new Promise<void>((resolve) => srv.listen(0, '127.0.0.1', resolve));
+  t.after(() => srv.close());
+  const { port } = srv.address() as { port: number };
+  for (const path of ['/cached', '/uncached']) {
+    await t.test(path, async () => {
+      for (const [header, expected] of [
+        ['gzip;q=0, identity;q=1', null],
+        ['*;q=1, gzip;q=0.000', null],
+        ['custom-gzip', null],
+        ['br;q=0, GZip; q=0.5', 'gzip'],
+      ] as const) {
+        const res = await fetch(`http://127.0.0.1:${port}${path}`, { headers: { 'accept-encoding': header } });
+        assert.equal(res.headers.get('content-encoding'), expected, header);
+        assert.equal(res.headers.get('vary'), 'accept-encoding');
+        assert.deepEqual(await res.json(), body);
+      }
+    });
   }
 });
 
