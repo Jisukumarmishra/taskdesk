@@ -20,6 +20,8 @@ To-dos (docs/todos.md): one system. `server/issues.ts` is the one store (`<data>
 
 The phone apps port these rules (iPhone `ios/Taskdesk/Issues.swift`, Android `IssueRules.kt` + `ui/IssuesScreen.kt`): the board's lanes (`boardLaneIds`, `peopleLaneName`) and the Display rules are in `web/issues.cases.json`, which `web/issues.test.ts`, iOS `IssueRulesTests` and Android `IssueRulesTest` all run. A rule changed here changes there in the same PR, with a case in that file.
 
+Removing a group keeps its to-dos, without a group; Undo (Z, the toast) makes the group again (a new id) and puts those to-dos back in it, from each place a group can be removed: the To-dos page (`removeGroup` in `web/Issues.tsx`), Settings › To-dos (`web/TodoSettings.tsx`) and the to-do list's Groups dialog (`GroupsDialog` in `web/Todos.tsx`, the phone layout's To-dos).
+
 If the store cannot read a chat's history, `syncCardTodos` keeps its linked issues until it can read the history again. Rewinding a card still reconciles its to-dos.
 
 See also (notes that name the same files; read them before you change shared rules): `http-server-routes`, `android-app`, `cards-iphone`.

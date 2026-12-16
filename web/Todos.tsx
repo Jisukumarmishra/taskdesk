@@ -368,6 +368,7 @@ export function YourTodos({ tasks, all, onOpen, onTick, onError, mode, onPage, s
       {manage && (
         <GroupsDialog
           groups={groups}
+          own={own}
           onClose={() => {
             setManage(false);
             load();
@@ -589,7 +590,7 @@ function TodoEditor({ row, groups, defaultGroup, onGroups, onOpenTask, agentTask
   );
 }
 
-function GroupsDialog({ groups, onClose, onError }: { groups: TodoGroup[]; onClose: () => void; onError: (m: string) => void }) {
+function GroupsDialog({ groups, own, onClose, onError }: { groups: TodoGroup[]; own: OwnTodo[]; onClose: () => void; onError: (m: string) => void }) {
   const tr = useT();
   const [list, setList] = useState(groups);
   useDialogKeys(onClose);
@@ -606,8 +607,15 @@ function GroupsDialog({ groups, onClose, onError }: { groups: TodoGroup[]; onClo
       .catch((e: Error) => onError(e.message));
   };
   const remove = (g: TodoGroup) => {
-    // No confirm: Z (and the toast's Undo) makes the group again.
-    undoable(tr("Removed the group “{name}”", { name: g.name }), () => api.deleteTodoGroup(g.id), () => api.addTodoGroup(g.name).then((n) => api.editTodoGroup(n.id, { color: g.color })).then(reload))
+    // No confirm: Z (and the toast's Undo) makes the group again (a new id) and puts its to-dos back in it, like the
+    // To-dos page and Settings › To-dos do.
+    const members = own.filter((t) => t.group === g.id).map((t) => t.id);
+    undoable(tr("Removed the group “{name}”", { name: g.name }), () => api.deleteTodoGroup(g.id), async () => {
+      const n = await api.addTodoGroup(g.name);
+      await api.editTodoGroup(n.id, { color: g.color });
+      await Promise.all(members.map((id) => api.editTodo(id, { group: n.id })));
+      reload();
+    })
       .then(() => setList((l) => l.filter((x) => x.id !== g.id)))
       .catch((e: Error) => onError(e.message));
   };
