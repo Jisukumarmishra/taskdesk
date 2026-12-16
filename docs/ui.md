@@ -68,8 +68,9 @@ Android (`android/…/Theme.kt`) apps use the same tokens and button kinds. Wher
      `design/skeletons.json`, checked by `web/skeletons.test.ts`) so every loading screen reuses the real layout
      containers/rows and stays in sync on future adjustments; `SetRowsSkeleton` / `SkeletonRows` for Settings groups
      and generic lists (title always wider than meta), `Shimmer` for a line or badge that waits ("Checking the code…"),
-     and `<Button busy>` while a click is answered (its label shimmers, its size stays). A running step's label shimmers
-     (tool rows, the working line).
+     and `<Button busy>` while a click is answered (its label shimmers, its size stays). The working line shimmers
+     while the agent writes; a running tool row keeps its known label calm with a live dot and shimmers `Running…`
+     only inside its opened detail while waiting for output.
    - Coming in: `td-enter` (fade and a 4 px rise) for what appears (toasts, banners, cards, new rows); `td-pop` (fade
      and scale from 95 %) for what opens over the page, the same as the shadcn overlays. Going: a short fade.
    - Hover and press change colour only. `prefers-reduced-motion` stops all of it. Determinate progress stays a
